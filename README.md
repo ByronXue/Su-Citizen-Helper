@@ -1,188 +1,190 @@
-# 政务数据问答系统 (Su-Citizen-Helper)
+# 苏州市政务数据问答系统
 
-基于 RAG（检索增强生成）的政务数据问答系统，支持苏州市政府政策文件的智能问答、自然语言与数据库互动、报告导出等功能。
+基于 **Streamlit + LangChain + Chroma + SQLite** 的政务数据智能问答与数据分析演示项目，围绕苏州市政府公开政策，提供：
 
-## 功能特性
+- 政策问答（RAG 检索增强问答）
+- 自然语言数据查询（Text-to-SQL）
+- 政策数据爬取 / 本地文件导入
+- Word / PDF 报告导出
 
-- **政策问答（RAG）**：对爬取的政策文本进行向量检索，结合大模型生成答案，并附出来源链接
-- **自然语言查库（Text-to-SQL）**：输入自然语言自动生成 SQL，查询 SQLite 中的政务数据，支持表格与图表展示
-- **报告生成**：将问答记录或查询结果导出为 Word / PDF 报告
+> 适合作为政务智能问答 / 数据驾驶舱方向的作品展示或 PoC。
 
-## 技术栈
+---
 
-| 组件         | 技术选型                                        |
-|--------------|-------------------------------------------------|
-| 编程语言     | Python                                          |
-| 前端         | Streamlit                                       |
-| 向量数据库   | Chroma（本地持久化）                            |
-| RAG 框架     | LangChain                                       |
-| 大语言模型   | 通义千问 Qwen（阿里云 DashScope）优先，其次智谱 |
-| 本地模型备选 | Ollama（如已安装，可在无云端时兜底）            |
-| 嵌入模型     | BAAI/bge-small-zh-v1.5                          |
-| 关系型数据库 | SQLite                                          |
+## 项目结构
 
-## 功能截图
+- `app.py`：Streamlit 主入口，包含：
+  - 侧边栏知识库管理（爬虫更新 / 本地文件上传）
+  - 「政策问答」Tab（RAG 问答）
+  - 「自然语言数据查询」Tab（Text-to-SQL + 图表展示）
+  - 「报告生成」Tab（Word / PDF 导出）
+- `config.py`：配置中心，统一管理：
+  - 数据目录、SQLite 数据库、Chroma 向量库路径
+  - LLM 相关配置（DASHSCOPE / ZHIPU / 本地 Ollama）
+  - 爬虫入口 URL、请求间隔、是否启用模拟数据等
+- `modules/`
+  - `database.py`：SQLite 连接与建表（`policies` / `stats` / `policy_stats`）
+  - `rag.py`：向量库构建与 RAG 检索问答
+  - `llm_factory.py`：统一创建 LLM（通义千问 / 智谱 / Ollama）
+  - `text2sql.py`：自然语言 → SQL → 执行并返回结果
+  - `crawler.py`：政务网站爬虫，支持增量更新与 Faker 模拟数据
+  - `report_generator.py`：生成 Word / PDF 报告（含表格和图表）
+- `scripts/`
+  - `init_sample_data.py`：初始化示例政策与结构化统计数据
+  - `run_crawler.py`：命令行运行爬虫
+- `data/`
+  - `citizen_helper.db`：SQLite 数据库（运行后生成）
+  - `crawled/`：政策文本存储目录（爬虫或上传后生成）
+- `requirements.txt`：Python 依赖清单
 
-> 以下截图文件建议放在 `docs/screenshots/` 目录下，文件名可按示例命名。
+---
 
-- **首页 & 政策问答（RAG）**
+## 环境准备
 
-  ![政策问答界面示例](docs/screenshots/chat-rag.png)
+### 1. Python 版本
 
-- **自然语言数据查询（Text-to-SQL + 图表）**
+- **Python 3.9+**（建议 3.9–3.11）
 
-  ![数据查询与图表示例](docs/screenshots/text2sql-chart.png)
-
-- **报告生成（Word / PDF，含表格与图表）**
-
-  ![报告生成与下载示例](docs/screenshots/report-generate.png)
-
-## 快速开始
-
-### 1. 环境要求
-
-- Python 3.9+
-- Windows / Linux / macOS
-
-### 2. 安装依赖
+### 2. 创建虚拟环境并安装依赖
 
 ```bash
-cd D:\Projects\Su-Citizen-Helper
+cd Su-Citizen-Helper
+
+# 创建虚拟环境（Windows PowerShell）
+python -m venv .venv
+.venv\Scripts\activate
+
+# 安装依赖
 pip install -r requirements.txt
 ```
 
-### 3. 配置
+---
 
-复制环境配置示例并填写：
+## 配置说明
 
-```bash
-copy .env.example .env
-```
+项目通过 `.env`（可选）+ `config.py` 管理配置。在项目根目录创建 `.env` 文件，示例：
 
-在 `.env` 中配置 **阿里云 DashScope 的通义千问 Qwen API Key**：
+```env
+# SQLite 数据库路径（可选，默认 data/citizen_helper.db）
+SQLITE_DB_PATH=data/citizen_helper.db
 
-```bash
-DASHSCOPE_API_KEY=你的DashScope密钥
+# Chroma 向量库持久化目录（可选）
+CHROMA_PERSIST_DIR=data/chroma_db
+
+# 通义千问（阿里云 DashScope）
+DASHSCOPE_API_KEY=你的_dasHSCOPE_key
 QWEN_MODEL=qwen3-max
+
+# 智谱 AI（可选，支持这两个变量名之一）
+ZHIPU_API_KEY=你的_zhipu_key
+# 或
+ZHIPUAI_API_KEY=你的_zhipu_key
+
+# 爬虫配置（可选）
+CRAWL_BASE_URL=https://www.suzhou.gov.cn
+CRAWL_POLICY_URL=https://www.suzhou.gov.cn/szgovinf/front/xxgk/list.html
+USE_MOCK_POLICY_DATA=0
+
+# RAG 参数（可保持默认）
+CHUNK_SIZE=500
+CHUNK_OVERLAP=50
+TOP_K_RETRIEVAL=5
+EMBEDDING_MODEL=BAAI/bge-small-zh-v1.5
 ```
 
-（可选）如需使用智谱 AI 作为备选模型，可额外配置（[免费试用](https://open.bigmodel.cn/)）：
+> 若不配置 `DASHSCOPE_API_KEY` / `ZHIPU_API_KEY`，项目会尝试使用本地 `Ollama (llama3)`，否则会报错提示需要配置 API Key 或本地模型。
 
-```
-ZHIPU_API_KEY=你的API密钥
-```
+---
 
-### 4. 初始化示例数据
+## 数据初始化方式
 
-首次运行前，执行脚本生成示例政策与统计数据：
+你可以选择**示例数据**或**真实爬虫**两种方式来准备政策数据。
+
+### 方式一：初始化示例数据（推荐用于快速体验）
 
 ```bash
+cd Su-Citizen-Helper
+.venv\Scripts\activate
+
 python scripts/init_sample_data.py
 ```
 
-### 5. 启动应用
+该脚本会：
+
+- 在 `data/` 下创建 `citizen_helper.db`
+- 生成若干条示例政策文本到 `data/crawled/`
+- 初始化 `stats` 与 `policy_stats` 表中的示例指标数据
+
+### 方式二：运行爬虫抓取真实政策
+
+```bash
+cd Su-Citizen-Helper
+.venv\Scripts\activate
+
+python scripts/run_crawler.py
+```
+
+- 默认从 `config.CRAWL_POLICY_URL` 抓取政策列表与详情页，写入 SQLite 和 `data/crawled/`
+- 若网络/结构变化导致抓取失败，可在 `.env` 中配置 `USE_MOCK_POLICY_DATA=1`，或者在 Web 界面侧边栏勾选“使用模拟政策数据兜底”
+
+> 注意：爬取真实网站时请合理设置 `CRAWL_DELAY`，避免对对方服务器造成压力。
+
+---
+
+## 启动 Web 应用
+
+确保虚拟环境已激活并完成数据初始化后，在项目根目录运行：
 
 ```bash
 streamlit run app.py
 ```
 
-浏览器将自动打开本机地址（示例）`http://localhost:8501`。  
-如端口被占用，你也可以在启动命令中指定端口，例如：
+浏览器会自动打开（或访问命令行中给出的本地 URL），即可看到三个主功能页签：
 
-```bash
-streamlit run app.py --server.port 8503
-```
+1. **📋 政策问答**
+   - 输入自然语言问题（例如“苏州市数字经济相关扶持政策有哪些要点？”）
+   - 系统通过 RAG 检索政策文本并调用 LLM 生成回答
+   - 下方“参考来源”中会展示对应政策标题和链接
 
-## 项目结构
+2. **📊 数据查询**
+   - 输入自然语言查询（例如：
+     - “2023 年苏州市数字经济增加值是多少？”
+     - “用折线图展示 2022–2024 年数字经济政策数量变化情况”）
+   - 系统将问题转换为 SQL，在 SQLite 中执行并以表格 + 图表展示
 
-```
-Su-Citizen-Helper/
-├── app.py                 # Streamlit 主入口
-├── config.py              # 配置管理
-├── requirements.txt       # 依赖清单
-├── .env.example           # 环境配置示例
-├── modules/               # 核心模块
-│   ├── crawler.py         # 数据采集
-│   ├── database.py        # SQLite 操作
-│   ├── rag.py             # RAG 政策问答
-│   ├── text2sql.py        # 自然语言转 SQL
-│   ├── llm_factory.py     # LLM 工厂
-│   └── report_generator.py # 报告导出
-├── scripts/
-│   ├── init_sample_data.py # 初始化示例数据
-│   └── run_crawler.py      # 运行爬虫
-└── data/                  # 数据目录（自动生成）
-    ├── citizen_helper.db  # SQLite 数据库
-    ├── chroma_db/         # Chroma 向量库
-    └── crawled/           # 爬取的政策文本
-```
+3. **📄 报告生成**
+   - 选择是否包含“政策问答记录”、“数据查询结果”
+   - 一键导出 **Word (.docx)** 或 **PDF (.pdf)** 报告并下载
 
-## 使用说明
+侧边栏提供：
 
-### 政策问答（RAG）
+- 在线爬取更新政策数据（增量 / 全量）
+- 上传本地 `txt / pdf / docx` 文件并写入知识库
+- 控制是否清空向量库后重建等高级选项
 
-1. 在左侧侧边栏中，通过「手动爬取并更新知识库」爬取苏州市政府官网政策，或通过「手动上传文件更新知识库」导入本地 `txt/pdf/docx` 政策文档。
-2. 进入「**📋 政策问答**」标签页。
-3. 在底部对话输入框输入问题，例如：「苏州市数字经济政策有哪些？」或「为我解读一下数字经济相关‘十四五’规划的新指标」。  
-4. 系统将从本地知识库中检索 Top-K 相关政策片段，调用通义千问 Qwen 生成答案，并在对话中展示，同时提供参考来源标题与链接。
-5. 若模型服务连接异常 / 超时，界面会给出友好的中文错误提示（如提示检查网络或 API Key），而不会直接显示底层异常栈。
+---
 
-### 自然语言数据查询（Text-to-SQL + 图表）
+## 典型使用流程示例
 
-1. 进入「**📊 数据查询**」标签页。
-2. 在输入框输入自然语言问题，例如：
-   - 「2023 年发布了多少条数字经济政策？」
-   - 「按年份统计数字经济增加值，用折线图展示」
-3. 点击「执行查询」后，系统会：
-   - 使用大模型将自然语言转换为 SQLite 的 `SELECT` 语句；
-   - 执行 SQL 并展示结果表格；
-   - 自动根据你的描述选择图表类型（柱状图 / 折线图 / 饼图），并以 Plotly 方式绘制。
-4. 最近一次查询结果会被保存在会话中，切换标签后返回本页时仍可在「最近一次查询结果」中查看表格与图表，同时也会用于报告生成。
+1. 克隆项目并安装依赖  
+2. 通过 `scripts/init_sample_data.py` 生成示例数据（或运行爬虫）  
+3. 执行 `streamlit run app.py` 启动应用  
+4. 在「政策问答」中多轮提问，观察参考政策来源  
+5. 在「数据查询」中用自然语言查询结构化指标并绘制图表  
+6. 在「报告生成」中选中问答记录 + 数据结果，一键导出 Word/PDF 报告
 
-### 报告生成（Word / PDF）
+---
 
-1. 在「政策问答」或「数据查询」中先进行一些交互。
-2. 进入「**📄 报告生成**」标签页：
-   - 勾选「包含政策问答记录」可将问答对（问/答）整理成章节写入报告；
-   - 勾选「包含数据查询结果」可把最近一次查询的**数据表格 + 图表**一并写入报告。
-3. 输入报告标题，选择导出格式：
-   - **Word (.docx)**：便于进一步编辑；
-   - **PDF (.pdf)**：ReportLab 已自动使用系统中文字体（如 `SimHei`），中文不会再出现方块乱码。
-4. 点击「生成并下载报告」，在下方点击下载按钮即可保存到本地。
+## 部署与扩展建议（简要）
 
-### 数据准备与知识库更新
+- **部署**：可考虑使用 `streamlit` 官方推荐的部署方式，或通过 `gunicorn + nginx` / Docker 等在服务器上部署。  
+- **模型替换**：如需接入其他云厂商或自建模型，可在 `modules/llm_factory.py` 中扩展逻辑。  
+- **RAG 优化**：可以加入重排序（rerank）、多轮对话记忆、来源高亮等提升问答质量。  
+- **Text-to-SQL 安全性**：生产环境建议增加 SQL 白名单或 AST 校验，而不仅仅是关键字过滤。
 
-#### 1. 爬取官网真实政策（推荐）
-
-在侧边栏「手动爬取并更新知识库」中：
-
-- 设置爬取数量、请求间隔、是否增量更新；
-- 选择知识库更新方式（仅更新本次爬取 / 全量重建）；
-- 可选：是否在全量重建前清空向量库。
-
-> 为了尽量使用真实官网数据，配置项 `USE_MOCK_POLICY_DATA` 默认为 `0`，只有在你明确勾选「官网访问失败时使用模拟政策数据兜底（演示用）」时，才会在官网不可访问时生成模板化的模拟政策内容。
-
-#### 2. 通过本地文件更新知识库
-
-在侧边栏「手动上传文件更新知识库」中：
-
-- 选择一个或多个本地 `txt / pdf / docx` 文件；
-- 点击「上传文件并更新知识库」，系统会：
-  - 读取文件文本，写入 `policies` 表，并在 `data/crawled/` 下生成对应的 `uploaded_xxx.txt`；
-  - 按选择的知识库更新方式（增量/全量）更新 Chroma 向量库，使新文件立即可用于 RAG 问答。
-
-### 命令行爬取真实数据（可选）
-
-```bash
-python scripts/run_crawler.py
-```
-
-爬虫将从苏州市政府网站采集政策文件，并支持增量更新。
+---
 
 ## 许可证
 
-MIT License
+本项目使用 `LICENSE` 文件中所述的开源许可证（如需修改，请同步更新该文件）。
 
-## 联系方式
-
-本项目为求职作品案例，代码完整、可在 Windows 个人电脑上本地部署运行。
