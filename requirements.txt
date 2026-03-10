@@ -1,0 +1,42 @@
+# 政务数据问答系统 - 依赖清单
+# Python 3.9+
+
+# Web 框架
+streamlit>=1.28.0
+
+# RAG 与 LLM
+langchain>=0.1.0
+langchain-core>=0.1.0
+langchain-community>=0.0.10
+langchain-text-splitters>=0.2.0
+langchain-huggingface>=0.0.1
+chromadb>=0.4.0
+sentence-transformers>=2.2.0
+
+# 阿里云 DashScope（通义千问）
+dashscope>=1.14.0
+
+# 智谱 AI (可选免费 API)
+zhipuai>=2.0.0
+
+# 爬虫
+requests>=2.31.0
+beautifulsoup4>=4.12.0
+lxml>=4.9.0
+python-docx>=0.8.11
+PyPDF2>=3.0.0
+pypdf>=3.0.0
+
+# 数据库
+# SQLite 为 Python 内置
+
+# 报告导出
+python-docx>=0.8.11
+reportlab>=4.0.0
+matplotlib>=3.8.0
+
+# 工具
+python-dotenv>=1.0.0
+faker>=20.0.0
+pandas>=2.0.0
+plotly>=5.18.0

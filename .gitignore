@@ -1,0 +1,15 @@
+# 环境
+.env
+.venv/
+venv/
+__pycache__/
+
+# 数据（可选：提交示例数据时注释掉）
+data/*.db
+data/chroma_db/
+data/crawled/
+
+# IDE
+.idea/
+.vscode/
+*.pyc
